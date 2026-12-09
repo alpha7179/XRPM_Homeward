@@ -4933,12 +4933,16 @@ async function endTravel(){
 }
 
 /* ---------- ending cutscenes ---------- */
-function suahAt(x,y,run){
+function suahAt(x,y,run,sc=1){
   const b=run&&Math.sin(t*14)>0?1:0;
-  ctx.globalAlpha=.28;ell(ctx,Math.round(x),Math.round(y),6,2,"#140f28");ctx.globalAlpha=1;
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  if(sc!==1) ctx.scale(sc,sc);
+  ctx.globalAlpha=.28;ell(ctx,0,0,6,2,"#140f28");ctx.globalAlpha=1;
   // alive when standing still, but the body always moves as one piece (no head-only motion): a slow side-to-side shift and a small happy hop every few seconds
   const sway=Math.round(Math.sin(t*1.3)*.8), hop=(!run&&(t%3.6)<.2)?1:0;
-  ctx.drawImage(SPR.suah,Math.round(x-SPR.suah.width/2)+(run?0:sway),Math.round(y-SPR.suah.height-b-hop));
+  ctx.drawImage(SPR.suah,Math.round(-SPR.suah.width/2)+(run?0:sway),Math.round(-SPR.suah.height-b-hop));
+  ctx.restore();
 }
 function floatHearts(tt,a,x0,y0){if(tt<a)return;for(let k=0;k<6;k++){const ph=((tt-a)*.5+k/6)%1;ctx.globalAlpha=Math.min(1,(tt-a)*2)*(1-ph);heart(Math.round(x0+Math.sin(ph*6+k*2)*10-2),Math.round(y0-ph*50));}ctx.globalAlpha=1;}
 /* ---------- ending scenes. Everyone in the yard but the animals is blind to the cat: Suah never turns, the bowl is empty.
@@ -4980,9 +4984,9 @@ const REUNION={len:10.2,draw(tt){
   else if(tt<6.4){cx=150;hop=inn(tt,2.5,2.8)?arc(seg(tt,2.5,2.8))*4:inn(tt,3,3.3)?arc(seg(tt,3,3.3))*6:0;}
   else if(tt<8.2){cx=150-seg(tt,6.4,8.2)*12;walk=true;}
   else cx=138;
-  if(sx!=null)suahAt(sx,GY,false);
+  if(sx!=null)suahAt(sx,GY,false,2);
   catSide(cx,GY-hop,-1,walk,walk&&tt>6?14:9,GY);
-  if(sx!=null&&inn(tt,5.4,6.8))bubble(sx,GY-18,"…");
+  if(sx!=null&&inn(tt,5.4,6.8))bubble(sx,GY-34,"…");
   if(inn(tt,2.5,3.5))sfx("야옹!","small","58%");
   else if(inn(tt,3.5,5))sfx("끼익… 딸깍","small","30%");
   else if(inn(tt,5.6,7))sfx("야옹…!","whisper","54%");
@@ -5084,11 +5088,11 @@ const FINALE={len:11,draw(tt){
   const full=tt>3.2;
   bowl(ctx,124,GY+3,full);
   if(full){ctx.globalAlpha=.18+.06*Math.sin(t*3);Cc(124,GY-2,13,"#ffcf8a");ctx.globalAlpha=1;}
-  suahAt(106,GY,false);
-  if(inn(tt,1.4,3.2))for(let k=0;k<6;k++){const ph=((tt-1.4)*1.6+k/6)%1;D(Math.round(112+ph*10+(k%2)),Math.round(GY-22+ph*19),1,1,"#d9a26a");}
+  suahAt(106,GY,false,2);
+  if(inn(tt,1.4,3.2))for(let k=0;k<6;k++){const ph=((tt-1.4)*1.6+k/6)%1;D(Math.round(118+ph*6+(k%2)),Math.round(GY-16+ph*15),1,1,"#d9a26a");}
   ghostCat(140,GY,-1,1-.75*seg(tt,5.6,9.4));
   if(tt>5.6)for(let k=0;k<10;k++){const ph=((tt-5.6)*.3+k/10)%1;ctx.globalAlpha=(1-ph)*.85;D(Math.round(140+Math.sin(k*2+ph*6)*9),Math.round(GY-10-ph*68),2,2,k%2?"#fff6a0":"#bff3ee");}ctx.globalAlpha=1;
-  floatHearts(tt,3.4,116,GY-24);
+  floatHearts(tt,3.4,118,GY-34);
   if(inn(tt,2,4.2))sfx("고마워, 와 줘서.","whisper","24%");
   else if(inn(tt,6,8))sfx("사랑받았던 곳에","small","24%");
   else if(inn(tt,8,10.4))sfx("마지막 인사를 하고 왔어요.","small","24%");
