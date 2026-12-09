@@ -80,7 +80,22 @@ const AudioEngine = (function(){
   }
   function ensure(){
     if(!ctx) init();
-    if(ctx && ctx.state === "suspended" && ctx.resume){ const p = ctx.resume(); if(p && p.catch) p.catch(function(){}); }
+    if(ctx && ctx.state === "suspended" && ctx.resume){
+      const p = ctx.resume();
+      if(p && p.then) p.then(function(){
+        if(!ctx || ctx.state !== "running") return;
+        if(cur && cur.waitingResume){
+          const now = ctx.currentTime;
+          cur.waitingResume = false;
+          cur.next = now + 0.06;
+          cur.gain.gain.cancelScheduledValues(now);
+          cur.gain.gain.setValueAtTime(0.0001, now);
+          cur.gain.gain.linearRampToValueAtTime(cur.def.trim || 1, now + 0.45);
+          if(cur.def.amb) ambStart(cur.def.amb);
+          pump();
+        }
+      }).catch(function(){});
+    }
   }
 
   /* ---------- voices (one instrument family) ---------- */
@@ -240,6 +255,26 @@ const AudioEngine = (function(){
       lead:"keys", chords:["C","Am","F","G","C","Em","F","G"],
       melody:["E5 - G5 - C6 - A5 -","G5 - E5 - D5 - C5 -","A5 - C6 - A5 - F5 -","G5 - D5 - . . D5 E5","E5 - G5 - C6 - D6 -","E6 - D6 - B5 - G5 -","A5 - G5 - F5 - A5 -","G5 - - - D5 - E5 -"],
       bass:"root", pad:1, arp:"up", arpV:0.045, drums:null },
+    title0: { key:"A", mode:"min", tempo:76, bpb:8, tpb:2, surface:"asphalt", amb:"city", trim:0.96,      // Ch.1 night rooftop title
+      lead:"keys", chords:["Am","F","Dm","E","Am","G","F","E"],
+      melody:["E5 - C5 - A4 - E5 -","F5 - A5 - C6 - A5 -","D5 - F5 - A5 - F5 -","E5 - G#5 - B5 - . .","A5 - E5 - C5 - E5 -","G5 - D5 - B4 - D5 -","F5 - A5 - C6 - A5 -","E5 - G#5 - B5 - - -"],
+      bass:"root", pad:0.9, arp:"pp", arpV:0.035, drums:null },
+    title1: { key:"F", mode:"maj", tempo:92, bpb:8, tpb:2, surface:"grass", amb:"park", trim:0.94,        // Ch.2 morning park hill title
+      lead:"keys", chords:["F","C","Dm","Bb","F","C","Gm","C"],
+      melody:["A5 - C6 - F6 - C6 -","G5 - E5 - C5 - E5 -","D5 - F5 - A5 - D6 -","Bb5 - D6 - F5 - . .","A5 - C6 - A5 - F5 -","G5 - C6 - E6 - C6 -","D6 - Bb5 - G5 - Bb5 -","C6 - G5 - E5 - - -"],
+      bass:"rf", pad:0.65, arp:"up", arpV:0.045, drums:null },
+    title2: { key:"G", mode:"maj", tempo:80, bpb:6, tpb:2, surface:"platform", amb:"station", trim:0.9,    // Ch.3 sunset railway hill title (waltz)
+      lead:"bell", chords:["G","D","Em","Bm","C","G","Am","D"],
+      melody:["B5 - D6 - G6 .","F#6 - D6 - A5 .","E6 - B5 - G5 .","D6 - B5 - F#5 .","E6 - C6 - G5 .","D6 - B5 - G5 .","C6 - E6 - A5 .","F#5 - A5 - D6 -"],
+      bass:"waltz", pad:1.0, arp:"pp", arpV:0.04, drums:null },
+    title3: { key:"G", mode:"maj", tempo:96, bpb:8, tpb:2, surface:"path", amb:"field", trim:0.98,       // Ch.4 golden sunflower hill title
+      lead:"pick", chords:["G","C","G","D","Em","C","D","G"],
+      melody:["D5 - G5 - B5 - D6 -","E6 - C6 - G5 - E5 -","D5 - G5 - B5 - G5 -","A5 - F#5 - D5 - . .","E5 - G5 - B5 - E6 -","C6 - E6 - G5 - C6 -","A5 - F#5 - D5 - F#5 -","G5 - B5 - D6 - - -"],
+      bass:"rf", pad:0.5, arp:"broken", arpV:0.045, drums:null },
+    title4: { key:"C", mode:"maj", tempo:84, bpb:8, tpb:2, surface:"sand", amb:"sea", trim:1,            // Ch.5 seaside lighthouse title (default)
+      lead:"keys", chords:["C","Am","F","G","C","Em","F","G"],
+      melody:["E5 - G5 - C6 - A5 -","G5 - E5 - D5 - C5 -","A5 - C6 - A5 - F5 -","G5 - D5 - . . D5 E5","E5 - G5 - C6 - D6 -","E6 - D6 - B5 - G5 -","A5 - G5 - F5 - A5 -","G5 - - - D5 - E5 -"],
+      bass:"root", pad:1, arp:"up", arpV:0.045, drums:null },
     opening: { key:"A", mode:"min", tempo:72, bpb:8, tpb:2, surface:"asphalt", amb:"dusk", trim:1,
       lead:"keys", chords:["Am","F","C","G","Am","F","G","C"],
       melody:["C5 - E5 - A5 - G5 -","F5 - A5 - C6 - A5 -","G5 - E5 - C5 - E5 -","D5 - G5 - B5 - . .","C5 - E5 - A5 - C6 -","A5 - F5 - A5 - C6 -","B5 - G5 - D5 - G5 -","E5 - G5 - C6 - - -"],
@@ -369,7 +404,7 @@ const AudioEngine = (function(){
       cur.next += cur.dt; cur.idx++;
     }
   }
-  function pump(){ if(ctx && cur) scheduleUntil(ctx.currentTime + LOOKAHEAD); }
+  function pump(){ if(ctx && cur && ctx.state === "running") scheduleUntil(ctx.currentTime + LOOKAHEAD); }
   function stinger(def){
     const base = 72 + SEMI[def.key] - (SEMI[def.key] > 6 ? 12 : 0), third = def.mode === "min" ? 3 : 4, t = ctx.currentTime + 0.05;
     [0, third, 7, 12].forEach((iv, i) => VOICE.bell(t + i * 0.09, hz(base + iv), 1, 0.07, bgmBus));
@@ -389,14 +424,16 @@ const AudioEngine = (function(){
     }
     const T = build(trackKey, def), now = ctx.currentTime;
     T.gain = ctx.createGain();
-    T.gain.gain.setValueAtTime(0.0001, now); T.gain.gain.linearRampToValueAtTime(def.trim || 1, now + 0.6);
+    T.gain.gain.setValueAtTime(0.0001, now);
+    if(ctx.state === "running") T.gain.gain.linearRampToValueAtTime(def.trim || 1, now + 0.6);
+    else T.waitingResume = true;
     T.gain.connect(bgmBus);
     T.next = now + 0.08;
     cur = T;
     curSurface = def.surface || "asphalt";
     setKey(def.key, def.mode);
-    ambStart(def.amb);
-    if(def.st && hadTrack) stinger(def);
+    if(ctx.state === "running") ambStart(def.amb);
+    if(def.st && hadTrack && ctx.state === "running") stinger(def);
     if(!timer) timer = setInterval(pump, TICK);
     pump();
   }
@@ -7545,10 +7582,10 @@ function resume(s){
 }
 function showTitle(){
   endTutorial();
-  AudioEngine.playBGM("title");
   mode="title"; $("hud").hidden=true; $("title").hidden=false;
   const s=loadSave(); $("contBtn").hidden=!s;
   titleTheme = s ? Math.max(0, Math.min(4, s.area|0)) : 4;
+  AudioEngine.playBGM("title"+titleTheme);
   if(s){
     let tag=AREAS[s.area].ch;
     if(s.inter){
@@ -7648,10 +7685,10 @@ function tutChevrons(){   // four pulsing arrows around the cat: "walk any way"
 }
 
 // ==================== V4 BOOT & UI WIRING ====================
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+['pointerdown', 'keydown', 'touchstart', 'mousedown'].forEach(ev => {
   window.addEventListener(ev, () => {
     AudioEngine.ensure();
-  }, { once: true, passive: true });
+  }, { capture: true, passive: true });
 });
 
 const soundBtn = $("soundBtn");
@@ -7766,7 +7803,7 @@ if(/[?&]debug\b/.test(location.search)) window.__v7={
   travel:k=>{ $("title").hidden=true; return playTravel(k); }, cut:name=>{ $("title").hidden=true; return playCut({OPENING,MEAL,REUNION,STITCH,FAREWELL,FINALE}[name]); },
   ending:()=>{ $("title").hidden=true; S.area=4; S.named=false; return startEnding(); }, shard:i=>memoryShard(i), pop:n=>journeyPop(n), st3:()=>ST3, hudb:()=>syncHudBottom(), state:()=>S,
   stage:i=>{ $("title").hidden=true; return runStage(i); }, view:()=>({VW,OX,mode}),
-  title:th=>{ if(th!=null) titleTheme=th; mode="title"; $("hud").hidden=true; $("title").hidden=false; },
+  title:th=>{ if(th!=null) titleTheme=th; mode="title"; $("hud").hidden=true; $("title").hidden=false; AudioEngine.playBGM("title"+titleTheme); },
   // balance bot for the dog stage: plays n runs headlessly with a human-like reaction delay and reports win rate / catches / time
   d4:o=>Object.assign(D4,o||{}),
   sim4:(n=100,react=.3,skill=1,trace=false,cap=150)=>{
