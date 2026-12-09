@@ -2,7 +2,7 @@
 
 # 집으로 가는 길
 
-[![집으로 가는 길 (누르면 게임이 열립니다)](../.Images/title.png)](https://homeward.game.cloudxr.dev)
+[![집으로 가는 길 (누르면 게임이 열립니다)](../.Images/thumbnail.png)](https://homeward.game.cloudxr.dev)
 
 > **기억을 잃은 고양이가 되어, 동물 친구들의 부탁을 들어주고 단서를 모아 집으로 돌아가는 스토리 어드벤처**
 
@@ -13,6 +13,9 @@
 </div>
 
 ---
+## 소개 포스터
+
+![집으로 가는 길 소개 포스터](../.Images/poster.png)
 
 ## 한눈에 보기
 
