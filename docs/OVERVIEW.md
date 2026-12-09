@@ -15,7 +15,7 @@
 ---
 ## 소개 포스터
 
-![집으로 가는 길 소개 포스터](../.Images/poster.png)
+[![집으로 가는 길 소개 포스터](../.Images/poster.png)](https://www.figma.com/proto/rff5hZ1jkOfiBl3tutAQqc/XR-Management?node-id=131-2&t=CG3gGsYrwGUc6SqB-1)
 
 ## 한눈에 보기
 
