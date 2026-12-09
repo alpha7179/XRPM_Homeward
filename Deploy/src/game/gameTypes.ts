@@ -1,0 +1,48 @@
+import type { ParkTarget } from './parkWorld';
+
+export type FishDrop = { id: number; x: number; y: number; expiresAt: number };
+export type Run = {
+  x: number;
+  y: number;
+  worldWidth: number;
+  accepted: boolean;
+  delivered: number;
+  fish: boolean;
+  heldFish: number;
+  fishBundleStarted: boolean;
+  droppedFish: FishDrop[];
+  unlocked: boolean;
+  gateEntered: boolean;
+  chapter: 'market' | 'park' | 'river' | 'construction' | 'home';
+  petals: number[];
+  memoryPieces: number;
+  roadStamps: number;
+  memoriesSeen: number[];
+  catName: string;
+  homeStage: number;
+  homeComplete: boolean;
+  parkAccepted: boolean;
+  parkRewarded: boolean;
+  demoComplete: boolean;
+  riverAccepted: boolean;
+  shellsHeld: number;
+  shellsCollected: boolean;
+  riverRewarded: boolean;
+  riverComplete: boolean;
+  constructionAccepted: boolean;
+  heldLunches: number;
+  lunchBundleStarted: boolean;
+  droppedLunches: FishDrop[];
+  constructionDelivered: boolean;
+  constructionRewarded: boolean;
+  constructionComplete: boolean;
+};
+export type Choice = 'accept' | 'ask' | 'later' | 'next' | 'map' | 'retry';
+export type Dialogue = {
+  speaker: string;
+  text: string;
+  portrait?: 'bird';
+  choices?: Choice[];
+  follow?: 'offers' | 'parkOffers' | 'riverOffers' | 'constructionOffers' | 'unlock' | 'close' | 'accepted' | 'homeStart' | 'homeNameInput' | 'homeAdvance' | 'homeCredits';
+};
+export type Target = 'bird' | 'fish' | 'otter' | 'gate' | `dropped-fish-${number}` | ParkTarget | 'bridge' | 'duck' | 'shells' | 'riverGate' | 'foreman' | 'lunches' | `dropped-lunch-${number}` | 'constructionGate' | 'home';

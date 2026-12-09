@@ -1,0 +1,5 @@
+/* ===== Deploy layer: portrait <-> landscape toggle (not part of the game) ===== */
+.dm-tools{position:absolute;top:calc(var(--u)*8);right:calc(var(--u)*10);display:flex;gap:calc(var(--u)*6);z-index:30}
+.dm-btn{width:calc(var(--u)*23);padding:0!important}
+.dm-btn.on{background:var(--sea);color:#10231f}
+html.dm-wide body{background:#0d0b1a}

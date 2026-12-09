@@ -1,0 +1,262 @@
+<!doctype html>
+<!-- Maintained by hand now (it started as the unpacked v7 single-file game). scripts/sync-game.mjs no longer regenerates it. -->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1830" />
+    <title>집으로 가는 길</title>
+    <script>
+      /* Agent8 platform hook: reports the game's size to the embedding page. Kept from the original Deploy index.html. */
+      (function () {
+        function reportGameSize() {
+          var height = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+          var width = Math.max(document.body.scrollWidth, document.documentElement.scrollWidth);
+          window.parent.postMessage({ type: 'GAME_SIZE_RESPONSE', height: height, width: width }, '*');
+        }
+        window.addEventListener('load', reportGameSize);
+        window.addEventListener('resize', reportGameSize);
+        window.addEventListener('message', function (event) {
+          if (event.data && event.data.type === 'REQUEST_GAME_SIZE') reportGameSize();
+        });
+      })();
+    </script>
+  </head>
+  <body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="180" height="320" aria-label="게임 화면"></canvas>
+    <div id="sidedim"></div>
+
+    <div id="hud" hidden>
+      <div class="hud-row hud-top">
+        <div class="chip" id="chapter">1장 · 별빛 사거리</div>
+        <div class="hud-btns">
+          <button id="soundBtn" class="icon-btn" type="button" title="사운드 켜기/끄기 (V)"><svg class="px-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 4h2v4H1zM3 3h1v6H3zM4 2h2v8H4z"/><path fill="#ffcf3d" d="M8 3h1v2H8zM8 7h1v2H8zM10 2h1v8h-1z"/></svg><kbd>V</kbd></button>
+          <button class="icon-btn dm-btn dm-layout" type="button" aria-pressed="false" title="가로 화면으로 보기"><svg class="px-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><g class="dm-ico-wide"><path fill="currentColor" d="M1 3h10v6H1z"/><path fill="#181229" d="M2 4h8v4H2z"/><path fill="#ffcf3d" d="M3 5h2v2H3zM7 5h2v1H7z"/></g><g class="dm-ico-tall" hidden><path fill="currentColor" d="M3 1h6v10H3z"/><path fill="#181229" d="M4 2h4v7H4z"/><path fill="#ffcf3d" d="M5 3h2v2H5zM5 10h2v1H5z"/></g></svg></button>
+          <button id="stageBtn" class="icon-btn" type="button" title="챕터 및 스테이지 이동 (M)"><svg class="px-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h3v8H1zM5 3h3v8H5zM9 2h2v8H9z"/><path fill="#ffcf3d" d="M2 4h1v4H2zM6 5h1v4H6z"/></svg><span>이동</span><kbd>M</kbd></button>
+          <button id="journalBtn" type="button" title="수첩 열기 (J)"><svg class="px-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 1h8v10H2z"/><path fill="#181229" d="M3 2h1v8H3z"/><path fill="#ffcf3d" d="M5 3h4v2H5zM5 6h3v1H5z"/></svg><span>수첩</span><kbd>J</kbd></button>
+        </div>
+      </div>
+      <div class="hud-row hud-sub">
+        <div class="chip" id="paws" aria-label="모은 단서"></div>
+        <div class="chip" id="stat"></div>
+        <div class="chip" id="quest">누군가 고민이 있어 보여…</div>
+      </div>
+      <div id="meters"></div>
+      <div class="chip" id="ctrl"></div>
+      <div id="pNpc" class="p-npc" hidden><canvas id="pNpcCv" width="16" height="16"></canvas><div><b id="pNpcName"></b><small id="pNpcSp"></small><p id="pNpcTxt"></p></div></div>
+    </div>
+
+    <aside id="panelR" hidden aria-label="모험 수첩">
+      <h3 id="pTitle">보리의 모험 수첩</h3>
+      <div class="p-badge" id="pBadge"></div>
+      <h4>성향</h4>
+      <div class="traits" id="pTraits"></div>
+      <h4>단서</h4>
+      <ul class="j-list" id="pClues"></ul>
+      <h4>숨은 이야기 <small id="pSecretCount"></small></h4>
+      <ul class="j-list" id="pSecrets"></ul>
+      <h4>최근 기억</h4>
+      <ul class="j-list" id="pMem"></ul>
+    </aside>
+
+    <!-- title-screen layout toggle: a direct child of the stage, so it follows the stage's top-right corner through the portrait <-> landscape animation -->
+    <div class="dm-tools" id="titleTools">
+        <button class="icon-btn dm-btn dm-layout" type="button" aria-pressed="false" title="가로 화면으로 보기"><svg class="px-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><g class="dm-ico-wide"><path fill="currentColor" d="M1 3h10v6H1z"/><path fill="#181229" d="M2 4h8v4H2z"/><path fill="#ffcf3d" d="M3 5h2v2H3zM7 5h2v1H7z"/></g><g class="dm-ico-tall" hidden><path fill="currentColor" d="M3 1h6v10H3z"/><path fill="#181229" d="M4 2h4v7H4z"/><path fill="#ffcf3d" d="M5 3h2v2H5zM5 10h2v1H5z"/></g></svg></button>
+    </div>
+    <button id="skipBtn" type="button" hidden>건너뛰기 ▸▸<kbd>Esc</kbd></button>
+
+    <div id="ui">
+
+    <button id="talkBtn" class="px" type="button" hidden>말 걸기<kbd>Space</kbd></button>
+    <div id="toast" role="status"></div>
+    <div id="journeyPop" hidden aria-live="polite"><div class="jp-box"><b id="jpTitle"></b><div class="jp-track"><i id="jpFill"></i><span class="jp-nodes" id="jpNodes"></span></div><em id="jpPct"></em></div></div>
+    <div id="coach" hidden><div class="coach-box"><small id="coachStep"></small><p id="coachTxt"></p></div><button id="coachNext" type="button" hidden>확인 ▸</button><button id="coachSkip" type="button">튜토리얼 건너뛰기</button></div>
+    <div id="sfx" aria-hidden="true"></div>
+    <div id="route" hidden><div class="route-q px"><small id="routeLabel">갈림길</small><span id="routeQ"></span></div><div id="routeOpts"></div></div>
+    <div id="pad" hidden>
+      <div class="grp" id="lrGrp"><button class="padbtn" type="button" data-k="l" aria-label="왼쪽으로">◀</button><button class="padbtn" type="button" data-k="r" aria-label="오른쪽으로">▶</button></div>
+      <button class="padbtn" id="hideBtn" type="button" data-k="hide">숨기</button>
+      <div class="grp" id="puzGrp" hidden><button class="pzbtn" id="pzReset" type="button">다시하기</button><button class="pzbtn" id="pzHint" type="button">힌트</button><button class="pzbtn" id="pzGo" type="button">건너기</button></div>
+    </div>
+
+    <div id="vn" hidden>
+      <div class="vn-shade"></div>
+      <div class="ch" id="chCat"><canvas width="16" height="16"></canvas></div>
+      <div class="ch" id="chNpc"><canvas width="16" height="16"></canvas><span class="emote" id="emote"></span></div>
+      <div id="choices" hidden></div>
+      <div id="box" class="px" role="button" tabindex="0" aria-label="대화 넘기기">
+        <div id="plate">구구</div>
+        <p id="line"></p>
+        <span id="next" hidden><kbd>Space</kbd> / 클릭 ▾</span>
+      </div>
+    </div>
+
+    <div id="card" class="overlay" hidden><div class="card-box"><h2 id="cardTitle"></h2><p id="cardText"></p><small><kbd>Space</kbd> / 클릭 계속 ▸</small></div></div>
+
+    <div id="title" class="overlay">
+      <p class="tag">길 잃은 고양이의 작은 대모험</p>
+      <h1 class="logo">집으로<br>가는 길</h1>
+      <div class="btns">
+        <button class="big primary" id="newBtn" type="button">새 이야기 시작</button>
+        <button class="big px" id="contBtn" type="button" hidden>이어하기</button>
+      </div>
+      <p class="note">이름을 잃어버린 고양이가 동물 친구들의 부탁을 들어주고 길 힌트를 모아, 집으로 돌아가요. 대화에서 고른 말투가 고양이의 성격이 되어 엔딩에 반영돼요.</p>
+    </div>
+
+    <div id="nameAsk" class="overlay" hidden>
+      <p class="tag">수아가 스카프에 이름을 수놓고 있어요</p>
+      <div class="field">
+        <label for="catName">고양이의 이름</label>
+        <input id="catName" maxlength="6" value="보리" autocomplete="off">
+      </div>
+      <div class="btns">
+        <button class="big primary" id="nameOk" type="button">이 이름으로 수놓기</button>
+      </div>
+      <p class="note">희미하던 이름이 천천히 떠오릅니다.</p>
+    </div>
+
+    
+    <div id="stageModal" class="overlay" hidden>
+      <div class="sheet px">
+        <div class="j-head">
+          <div class="j-head-info">
+            <h3>챕터 · 스테이지 이동</h3>
+            <div class="j-sub">도착한 챕터와 클리어한 스테이지로 이동할 수 있어요</div>
+          </div>
+          <button id="stageTopClose" class="j-x" type="button" title="닫기 (Esc)">✕</button>
+        </div>
+        <div class="j-body">
+          <div class="stage-list">
+            <button class="stage-opt" data-area="0"><span>1장 · 별빛 사거리<small>밤의 네온 거리 탐험 · 비둘기 구구</small></span><span class="badge">탐험</span></button>
+            <button class="stage-opt" data-stage="0"><span>STAGE 01 · 도로 건너기!<small>5차선 도로 아케이드 크로시로드</small></span><span class="badge act">액션</span></button>
+            <button class="stage-opt" data-inter="0"><span>STAGE 02 · 하수구 자물쇠 퍼즐!<small>병뚜껑 슬라이딩 블록 퍼즐</small></span><span class="badge puz">퍼즐</span></button>
+            <button class="stage-opt" data-area="1"><span>2장 · 중앙공원<small>따스한 아침 공원 탐험 · 늙은 개 몽실</small></span><span class="badge">탐험</span></button>
+            <button class="stage-opt" data-stage="1"><span>STAGE 03 · 골목길 달리기 대결!<small>길고양이 깜냥과의 3레인 장애물 레이스</small></span><span class="badge act">액션</span></button>
+            <button class="stage-opt" data-area="2"><span>3장 · 노을 기차역<small>노을빛 기차역 승강장 · 생쥐 치즈</small></span><span class="badge">탐험</span></button>
+            <button class="stage-opt" data-stage="2"><span>STAGE 04 · 생선 모으기 대결!<small>70초 수산시장 타임어택 캐치</small></span><span class="badge act">액션</span></button>
+            <button class="stage-opt" data-area="3"><span>4장 · 해바라기 들길<small>시골 해바라기 들판 · 오리 꽥</small></span><span class="badge">탐험</span></button>
+            <button class="stage-opt" data-stage="3"><span>STAGE 05 · 바둑이와 숨바꼭질!<small>시야를 피해 숨는 횡스크롤 스텔스</small></span><span class="badge act">스텔스</span></button>
+            <button class="stage-opt" data-inter="3"><span>STAGE 06 · 강 건너기 대작전!<small>뱃사공 수달의 뗏목 리버 크로싱 퍼즐</small></span><span class="badge puz">퍼즐</span></button>
+            <button class="stage-opt" data-area="4"><span>5장 · 해솔마을<small>바닷가 언덕과 등대 마을 · 갈매기 끼룩</small></span><span class="badge">탐험</span></button>
+            <button class="stage-opt" data-stage="4"><span>STAGE 07 · 진짜 우리 집은 어디?<small>수아의 그림 단서 3종 추리 탐험</small></span><span class="badge puz">추리</span></button>
+          </div>
+        </div>
+        <div class="j-foot">
+          <span class="j-foot-tip">원하는 항목을 클릭해 이동</span>
+          <button class="big primary j-close-btn" id="stageCloseBtn" type="button"><span>닫기</span> <kbd>M</kbd> <kbd>Esc</kbd></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="journal" class="overlay" hidden>
+      <div class="sheet px">
+        <div class="j-head">
+          <div class="j-avatar"><canvas id="jCatCanvas" width="16" height="16"></canvas></div>
+          <div class="j-head-info">
+            <h3 id="jTitle">보리의 모험 수첩</h3>
+            <div class="j-sub" id="jSub">1장 · 별빛 사거리 · 단서 0 / 5</div>
+          </div>
+          <button id="jTopClose" class="j-x" type="button" title="닫기 (Esc)">✕</button>
+        </div>
+        <div class="j-tabs">
+          <button class="j-tab on" data-jtab="status" type="button"><kbd>1</kbd>성향 · 단서</button>
+          <button class="j-tab" data-jtab="log" type="button"><kbd>2</kbd>기억 · 대화록</button>
+        </div>
+        <div class="j-body" id="jBody">
+          <div class="j-pane" id="jPaneStatus">
+            <div class="j-card">
+              <div class="j-card-head">
+                <h4>고양이 성향</h4>
+                <span class="j-tag" id="jTraitBadge">알아가는 중</span>
+              </div>
+              <div class="traits" id="jTraits"></div>
+            </div>
+            <div class="j-card">
+              <div class="j-card-head">
+                <h4>수아의 새 집 특징</h4>
+                <span class="j-tag teal">그림 속 단서</span>
+              </div>
+              <div class="home-clues">
+                <span class="h-clue"><i style="background:#e3524f"></i>빨간 지붕</span>
+                <span class="h-clue"><i style="background:#3d7fd6"></i>파란 현관문</span>
+                <span class="h-clue"><i style="background:#ffcf3d"></i>해바라기 화분</span>
+              </div>
+            </div>
+            <div class="j-card">
+              <div class="j-card-head">
+                <h4>길잡이 단서</h4>
+                <span class="j-tag" id="jClueCount">0 / 5</span>
+              </div>
+              <ul class="j-list" id="jClues"></ul>
+            </div>
+          </div>
+          <div class="j-pane" id="jPaneLog" hidden>
+            <div class="j-card">
+              <div class="j-card-head">
+                <h4>여행의 기억</h4>
+                <span class="j-tag" id="jMemCount">0개</span>
+              </div>
+              <ul class="j-list" id="jMem"></ul>
+            </div>
+            <div class="j-card">
+              <div class="j-card-head">
+                <h4>내가 건넨 말</h4>
+                <span class="j-tag teal" id="jPickCount">최근 기록</span>
+              </div>
+              <ul class="j-list" id="jPicks"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="j-foot">
+          <span class="j-foot-tip"><kbd>1</kbd><kbd>2</kbd> <kbd>←</kbd><kbd>→</kbd> 탭 전환</span>
+          <button class="big primary j-close-btn" id="jClose" type="button"><span>닫기</span> <kbd>J</kbd> <kbd>Esc</kbd></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="ending" class="overlay" hidden>
+      <div class="sheet px">
+        <div class="j-head">
+          <div class="j-head-info">
+            <h3 class="mc">집에 도착했어요</h3>
+            <div class="j-sub">사랑받았던 곳에 마지막 인사를 하고 왔어요.</div>
+          </div>
+        </div>
+        <div class="j-body">
+          <div class="j-card">
+            <div class="j-card-head">
+              <h4>수아의 그림일기</h4>
+              <span class="j-tag teal">완주 기록</span>
+            </div>
+            <h3 id="eTitle" style="margin:0;font-family:var(--display);font-size:calc(var(--u)*18);color:var(--px-ink)">집으로 가는 길</h3>
+            <p id="epilogue" style="font-size:calc(var(--u)*13.5);line-height:1.75;color:var(--px-ink)"></p>
+          </div>
+          <div class="j-card">
+            <div class="j-card-head">
+              <h4>이번 여행의 성격</h4>
+            </div>
+            <div class="traits" id="eTraits"></div>
+          </div>
+          <div class="j-card">
+            <div class="j-card-head">
+              <h4>여행의 기억</h4>
+            </div>
+            <ul class="j-list" id="eMem"></ul>
+          </div>
+        </div>
+        <div class="j-foot">
+          <button class="big primary j-close-btn" id="againBtn" type="button" style="width:100%">처음부터 다시 시작</button>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /#ui -->
+
+    <div id="fade"></div>
+  </div>
+</div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

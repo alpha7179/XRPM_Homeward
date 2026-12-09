@@ -1,3 +1,7 @@
 .Docs/
 .HTML/
 .Reports/
+Deploy/.env
+Deploy/.git.zip
+Deploy/PROJECT/
+Deploy/docs/
