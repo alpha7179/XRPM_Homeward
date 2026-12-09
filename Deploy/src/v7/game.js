@@ -3267,7 +3267,7 @@ addEventListener("keydown",e=>{
   if((e.code==="KeyJ"||e.key==="j"||e.key==="J") && mode==="explore") openJournal();
 });
 addEventListener("keyup",e=>{ const d=kdir(e); if(d) keys[d]=false; if(G&&G.hold){ if(d) G.hold[d]=false; if(e.key===" ") G.hold.hide=false; } });
-addEventListener("blur",()=>{ for(const k in keys) keys[k]=false; });
+addEventListener("blur",()=>{ for(const k in keys) keys[k]=false; if(G&&G.hold) for(const k in G.hold) G.hold[k]=false; });
 let pointerDown=false;
 function toWorld(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*VW-OX, y:(e.clientY-r.top)/r.height*H}; }
 cv.addEventListener("pointerdown",e=>{
@@ -6203,72 +6203,165 @@ const ST3={
 
 /* ---------- STAGE 04: hide and seek with the dog (side view) ---------- */
 const S4_LEN=1500, GY4=246;
-const COVERS=[[180,"box"],[380,"can"],[580,"car"],[780,"box"],[970,"can"],[1160,"car"],[1350,"box"]].map(([x,k])=>({x,k,w:{box:26,can:16,car:48}[k]}));
-function drawCover(c,x){ // box = haystack, can = sunflower bush, car = farm cart
+// Varied rhythm: early intro (150,320,510) -> mid twigs & pacing (710,890,1090) -> final sprint (1255,1395)
+// Cover types have distinct traits:
+//   box (haystack): balanced cover
+//   can (sunflower bush): quick-shake cover (faster lose time), slightly faster breath drain
+//   car (farm cart): spacious safe cover (slow breath drain, harder for dog to spot nearby)
+const COVER_META={
+  box:{w:30, drain:1.0, loseMul:1.0, nearSpot:16, label:"볏짚"},
+  can:{w:24, drain:1.15, loseMul:0.72, nearSpot:16, label:"덤불"},
+  car:{w:50, drain:0.55, loseMul:0.9, nearSpot:11, label:"수레"},
+};
+const COVERS=[[150,"box"],[320,"can"],[510,"car"],[710,"box"],[890,"can"],[1090,"car"],[1255,"can"],[1395,"box"]].map(([x,k])=>({x,k,w:COVER_META[k].w}));
+// Dry leaf / twig patches in mid-to-late field: stepping on them rustles and alerts nearby Badugi
+const TWIGS=[610, 995, 1180];
+function drawCover(c,x,isCp,canHide){ // box = haystack, can = sunflower bush, car = farm cart
   x=Math.round(x); const y=GY4;
-  if(c.k==="box"){ ell(ctx,x,y-9,14,10,"#e8c060"); R(ctx,x-14,y-9,28,9,"#e8c060"); for(let k=-10;k<12;k+=5) R(ctx,x+k,y-16+Math.abs(k)/3,1,14,"#c99a3a"); R(ctx,x-14,y-2,28,2,"#c99a3a"); }
-  else if(c.k==="can"){ circ(ctx,x,y-9,10,"#4f9f5a"); circ(ctx,x-5,y-13,6,"#5fb35f"); circ(ctx,x+5,y-12,6,"#5fb35f"); R(ctx,x-10,y-9,20,9,"#4f9f5a"); [[-5,-24],[4,-26],[0,-19]].forEach(([dx,dy])=>{ R(ctx,x+dx-2,y+dy,5,5,"#ffcf3d"); R(ctx,x+dx-1,y+dy+1,3,3,"#7a4a2a"); }); }
-  else { R(ctx,x-22,y-20,44,12,"#a8743f"); R(ctx,x-22,y-20,44,2,"#c9945a"); for(let k=-18;k<22;k+=8) R(ctx,x+k,y-18,1,10,"#8a5a30"); R(ctx,x+22,y-16,10,2,"#8a5a30");
-    R(ctx,x-18,y-26,10,6,"#e8c060"); R(ctx,x-4,y-27,12,7,"#e8c060"); circ(ctx,x-12,y-6,6,"#5a4030"); circ(ctx,x+12,y-6,6,"#5a4030"); circ(ctx,x-12,y-6,2,"#c9945a"); circ(ctx,x+12,y-6,2,"#c9945a"); }
+  // Soft ground contact shadow
+  ctx.globalAlpha=.24; ell(ctx,x,y+1,Math.round(c.w/2)+3,3,"#2b1e10"); ctx.globalAlpha=1;
+  if(c.k==="box"){
+    ell(ctx,x,y-10,16,11,"#d9ac4c"); ell(ctx,x-1,y-11,14,9,"#ecc66a");
+    R(ctx,x-16,y-10,32,10,"#e5bc5c");
+    for(let k=-12;k<14;k+=4){ const hh=13-Math.floor(Math.abs(k)/3); R(ctx,x+k,y-hh-3,1,hh+1,"#b8882d"); }
+    R(ctx,x-16,y-2,32,2,"#b8882d");
+    // Stray straw tufts sticking out
+    R(ctx,x-17,y-6,2,1,"#f4d882"); R(ctx,x+16,y-8,2,1,"#f4d882"); R(ctx,x-4,y-20,3,1,"#f4d882");
+  } else if(c.k==="can"){
+    circ(ctx,x,y-10,12,"#3d8749"); circ(ctx,x-6,y-13,7,"#4f9f5a"); circ(ctx,x+6,y-12,7,"#4f9f5a");
+    circ(ctx,x-2,y-15,6,"#67bd67"); R(ctx,x-12,y-10,24,10,"#3d8749"); R(ctx,x-10,y-11,20,4,"#4f9f5a");
+    // Blooming sunflowers on the bush
+    const sw=Math.round(Math.sin(t*2.4+x*.05));
+    [[-6,-24],[5,-26],[0,-19]].forEach(([dx,dy])=>{
+      R(ctx,x+dx+sw,y+dy+4,1,5,"#356e2b");
+      R(ctx,x+dx-2+sw,y+dy,5,5,"#ffcf3d"); R(ctx,x+dx-1+sw,y+dy+1,3,3,"#6e3d1e");
+    });
+  } else {
+    // Cozy wooden farm cart with hay bales & spoked wheels
+    R(ctx,x-24,y-22,48,13,"#9c6836"); R(ctx,x-24,y-22,48,2,"#c9945a"); R(ctx,x-24,y-11,48,2,"#754b24");
+    for(let k=-20;k<24;k+=8) R(ctx,x+k,y-20,1,9,"#754b24");
+    R(ctx,x+24,y-17,11,2,"#8a5a30"); R(ctx,x+33,y-19,2,4,"#6e4522");
+    // Hay stacked inside cart
+    R(ctx,x-20,y-29,13,7,"#e8c060"); R(ctx,x-20,y-29,13,2,"#f5d987"); R(ctx,x-14,y-28,1,5,"#b8882d");
+    R(ctx,x-5,y-30,15,8,"#e8c060"); R(ctx,x-5,y-30,15,2,"#f5d987"); R(ctx,x+2,y-29,1,6,"#b8882d");
+    // Dark shelter shadow underneath cart
+    R(ctx,x-18,y-9,36,7,"rgba(32,20,12,0.38)");
+    // Wheels
+    [-14,14].forEach(wx=>{ circ(ctx,x+wx,y-6,6,"#4d3526"); circ(ctx,x+wx,y-6,4,"#6e4c36"); circ(ctx,x+wx,y-6,2,"#c9945a"); });
+  }
+  // Checkpoint flag on secured covers
+  if(isCp){
+    const fy=c.k==="car"?y-32:y-22;
+    R(ctx,x+Math.round(c.w/2)-2,fy-10,1,12,"#6e4724");
+    const wave=Math.sin(t*7+x)>0?1:0;
+    R(ctx,x+Math.round(c.w/2)-1,fy-10,7,5,"#2bb3a8");
+    R(ctx,x+Math.round(c.w/2)-1,fy-10,7,1,"#7ff5e8");
+    R(ctx,x+Math.round(c.w/2)+6,fy-10+wave,2,3,"#2bb3a8");
+  }
+  // Highlight prompt when cat is within hiding range
+  if(canHide){
+    const bob=Math.round(Math.sin(t*8)*1.5);
+    const topY=(c.k==="car"?y-36:c.k==="can"?y-32:y-26)+bob;
+    // Downward golden pointer arrow
+    R(ctx,x-3,topY-3,7,2,"#ffcf3d"); R(ctx,x-2,topY-1,5,2,"#ffcf3d"); R(ctx,x-1,topY+1,3,1,"#ffcf3d"); R(ctx,x,topY+2,1,1,"#ffcf3d");
+    R(ctx,x-2,topY-3,5,1,"#fff5b8");
+  }
 }
-/* dog tunables (balance-tested with window.__v7.sim4 on ?debug): it hears and sees a little better than before, a brief duck behind cover no longer shakes it off (lose), and hiding costs breath (hideMax) */
-const D4={view:135,near:22,sprint:[2.2,2.4],sprintSp:[105,115],chaseSp:56,gap:[3.5,3],gapRand:1.5,searchSp:40,sweep:[22,26],look:2.6,leave:1.6,rest:1.2,lose:.5,hear:55,startX:-60,respawn:180,hideMax:4.2,tired:1.1};
+/* dog tunables (balance-tested with window.__v7.sim4 on ?debug): responsive stealth rhythm with panting recovery window and distinct cover perks */
+const D4={view:135,near:22,sprint:[2.1,2.35],sprintSp:[108,120],chaseSp:63,gap:[3.2,2.7],gapRand:1.2,pant:1.25,searchSp:44,sweep:[20,24],look:1.8,leave:1.8,rest:1.1,lose:.45,hear:54,startX:-55,respawn:175,hideMax:5.4,tired:1.0};
 const ST4={
   wide:true, title:"STAGE 05 · 강아지와 숨바꼭질!", pad:"hide",
-  tutorial:"바둑이에게 잡히지 말고 들판 건너편 둥지까지 가자!\n\n볏짚 더미 · 해바라기 덤불 · 수레 앞에서 ‘숨기’를 꾹 누르면 몸을 숨겨.\n숨어서 따돌린 뒤 지나간 곳만 체크포인트가 돼.\n\n바둑이가 ‘멍!’ 하고 짖으면 전력 질주!\n숨은 동안 손을 떼면 들킬 수 있어.\n바둑이가 다른 쪽을 볼 때 다시 움직이자.\n\n숨 참기 게이지가 바닥나면 헉헉! 밖으로 나와야 해.\n잠깐 숨는 정도로는 따돌릴 수 없어!",
-  ctrl:{keys:"← → 방향키 · 이동\nSpace 꾹 누르기 · 숨기",touch:"◀ ▶ 버튼 · 이동\n‘숨기’ 버튼 꾹 누르기 · 숨기"},
-  chip:{keys:"<kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>Space</kbd> 꾹 눌러 숨기",touch:"◀ ▶ 이동 · 숨기 버튼 꾹"},
-  start(){ this.over=false; this.diff=routeDiff(2); this.rb=routeBuff(2); this.hold={}; this.cat={x:40,dir:1,moving:false,hidden:false,hideT:0}; this.tired=0; this.dog={x:D4.startX,face:1,st:"rest",tm:1.2,path:[],pi:0,sn:0,bark:0,sprint:0,next:4.5,last:40,alert:0,moving:false}; this.cp=40; this.cam=0; this.freeze=0; this.caught=0; this.half=false; this.flash=0; this.noCover=0; toast(`난이도 [${DIFF_LABEL[this.diff]}]`+(this.rb?` · ★ ${this.rb.name}`:"")); },
-  coverAt(x){ const ptK=perkTier("kind"); return COVERS.find(c=>Math.abs(x-c.x)<c.w/2+(ptK===2?13:ptK===1?7:3)); },
+  tutorial:"바둑이에게 잡히지 말고 들판 건너편 둥지까지 가자!\n\n볏짚 · 해바라기 덤불 · 수레 앞에서 ‘숨기(Space / ↓)’를 꾹 누르면 몸을 숨겨.\n• 수레: 숨 참기가 천천히 줄어 오래 버틸 수 있어!\n• 덤불: 바둑이 시야를 더 빨리 따돌려!\n\n바둑이가 전력 질주 뒤 헥헥거릴 때가 달릴 기회야.\n길 위의 마른 나뭇가지를 밟으면 바스락 소리에 바둑이가 달려오니 조심해!",
+  ctrl:{keys:"← → 방향키 · 이동\nSpace 또는 ↓ 꾹 · 숨기",touch:"◀ ▶ 버튼 · 이동\n‘숨기’ 버튼 꾹 누르기 · 숨기"},
+  chip:{keys:"<kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>Space</kbd>/<kbd>↓</kbd> 숨기",touch:"◀ ▶ 이동 · 숨기 버튼 꾹"},
+  start(){ this.over=false; this.diff=routeDiff(2); this.rb=routeBuff(2); this.hold={}; this.cat={x:40,dir:1,moving:false,hidden:false,hideT:0}; this.tired=0; this.dog={x:D4.startX,face:1,st:"rest",tm:1.2,path:[],pi:0,sn:0,bark:0,sprint:0,next:4.5,last:40,alert:0,moving:false}; this.cp=40; this.cam=0; this.freeze=0; this.caught=0; this.half=false; this.flash=0; this.noCover=0; this.twigCd={}; this.ripples=[]; this.lowWarn=0; toast(`난이도 [${DIFF_LABEL[this.diff]}]`+(this.rb?` · ★ ${this.rb.name}`:"")); },
+  coverAt(x){ const ptK=perkTier("kind"); return COVERS.find(c=>Math.abs(x-c.x)<c.w/2+(ptK===2?13:ptK===1?7:4)); },
+  viewDist(){ return D4.view*(this.rb&&this.rb.idx===0?.82:1)*(perkTier("kind")>=2?.88:1)*(this.diff==="hard"?1.14:this.diff==="easy"?.85:1); },
+  maxHold(){ return D4.hideMax+perkTier("brave")*1.2+(this.rb&&this.rb.idx===1?1.5:0); },
   update(dt){
     const c=this.cat;
-    this.flash=Math.max(0,this.flash-dt); this.noCover=Math.max(0,this.noCover-dt);
+    this.flash=Math.max(0,this.flash-dt); this.noCover=Math.max(0,this.noCover-dt); this.lowWarn=Math.max(0,this.lowWarn-dt);
+    for(const tx in this.twigCd) this.twigCd[tx]=Math.max(0,this.twigCd[tx]-dt);
+    for(let i=this.ripples.length-1;i>=0;i--){ this.ripples[i].r+=dt*42; this.ripples[i].a-=dt*1.3; if(this.ripples[i].a<=0) this.ripples.splice(i,1); }
     if(this.freeze>0){ this.freeze-=dt; if(this.freeze<=0) this.respawn(); return; }
-    const cov=this.coverAt(c.x);
-    // hiding costs breath: brave perk (+1.2s) & train nap route buff (+1.5s) extend breath hold!
+    const cov=this.coverAt(c.x), meta=cov?COVER_META[cov.k]:COVER_META.box;
+    const wantHide=!!(this.hold.hide||this.hold.d);
+    // hiding costs breath: cover type modifies drain (cart 0.55x!), brave perk & train nap extend maxHold
     this.tired=Math.max(0,this.tired-dt);
-    c.hidden=!!this.hold.hide&&!!cov&&this.tired<=0;
-    c.hideT=c.hidden?c.hideT+dt:Math.max(0,c.hideT-dt*1.4);
-    const maxHold=D4.hideMax+perkTier("brave")*1.2+(this.rb&&this.rb.idx===1?1.5:0);
-    if(c.hidden&&c.hideT>maxHold){ c.hidden=false; c.hideT=0; this.tired=D4.tired; toast("숨이 차서 더는 못 숨어! 어서 움직여!"); Juice.spawnFloat(c.x-this.cam,GY4-24,"헉헉…","#ffcf3d",1); }
-    if(this.hold.hide&&!cov&&this.noCover<=0){ toast("여긴 숨을 곳이 없어! 볏짚이나 덤불 앞으로 가자"); this.noCover=2.5; }
+    c.hidden=wantHide&&!!cov&&this.tired<=0;
+    c.hideT=c.hidden?c.hideT+dt*meta.drain:Math.max(0,c.hideT-dt*1.8);
+    const maxH=this.maxHold();
+    if(c.hidden&&c.hideT/maxH>.76&&this.lowWarn<=0){ this.lowWarn=1.2; AudioEngine.sfx.step(); }
+    if(c.hidden&&c.hideT>maxH){ c.hidden=false; c.hideT=0; this.tired=D4.tired; toast("숨이 차서 더는 못 숨어! 어서 움직여!"); Juice.spawnFloat(c.x-this.cam,GY4-24,"헉헉…","#ffcf3d",1); }
+    if(wantHide&&!cov&&this.noCover<=0){ toast("여긴 숨을 곳이 없어! 볏짚·덤불·수레 앞으로 가자"); this.noCover=2.5; }
     const mv=c.hidden?0:(this.hold.r?1:0)-(this.hold.l?1:0);
     c.moving=mv!==0; if(mv) c.dir=mv;
-    c.x=clamp(c.x+mv*(this.rb&&this.rb.idx===2?63:54)*dt,10,S4_LEN);
-    const d=this.dog, safe=d.st!=="chase";
+    c.x=clamp(c.x+mv*(this.rb&&this.rb.idx===2?64:56)*dt,10,S4_LEN);
+    // Twig rustle hazard: walking across dry twigs alerts Badugi if within hearing range
+    const d=this.dog;
+    if(c.moving&&!c.hidden){
+      for(const tx of TWIGS){
+        if(Math.abs(c.x-tx)<9 && !(this.twigCd[tx]>0)){
+          this.twigCd[tx]=3.2;
+          this.ripples.push({x:tx,y:GY4+2,r:4,a:0.9});
+          AudioEngine.sfx.step();
+          Juice.spawnFloat(tx-this.cam,GY4-14,"바스락!","#ffcf3d",0.85);
+          if(Math.abs(c.x-d.x)<195 && d.st!=="chase" && d.st!=="pant"){
+            d.last=tx; d.st="search"; d.path=[clamp(tx+14,0,S4_LEN),clamp(tx-14,0,S4_LEN)]; d.pi=0; d.sn=0; d.alert=Math.max(d.alert,68);
+            toast("바스락! 바둑이가 소리를 듣고 다가온다!");
+          }
+        }
+      }
+    }
+    const safe=d.st!=="chase";
     for(const k of COVERS) if(c.x>k.x+20&&k.x>this.cp&&safe){ this.cp=k.x; AudioEngine.sfx.chime(); Juice.spawnSparkles(c.x-this.cam,GY4-10,"#5effb1",12); Juice.spawnFloat(c.x-this.cam,GY4-22,"체크포인트!","#5effb1",1.05); toast("체크포인트 저장!"); }
     if(!this.half&&c.x>760){ this.half=true; toast("바둑이가 더 빨라졌다! 조심!"); }
     this.dogAI(dt);
     if(this.over||this.freeze>0) return;
     if(c.x>=S4_LEN-24){ recordHardWin(2,"강아지 숨바꼭질"); finish(true,`바둑이를 따돌리고 아기 오리 둥지에 도착했다!\n붙잡힌 횟수 ${this.caught}번`+(this.diff==="hard"?"\n★ 어려움 도전 완료!":"")); }
-    this.cam=clamp(c.x-70,OX,Math.max(OX,S4_LEN-W-OX));
+    this.cam=clamp(c.x-72,OX,Math.max(OX,S4_LEN-W-OX));
   },
-  sees(){ const c=this.cat, d=this.dog; if(c.hidden) return false; const dx=c.x-d.x, vw=D4.view*(this.rb&&this.rb.idx===0?.82:1)*(perkTier("kind")>=2?.88:1)*(this.diff==="hard"?1.15:this.diff==="easy"?.85:1); return Math.abs(dx)<D4.near||(Math.sign(dx)===d.face&&Math.abs(dx)<vw); },
-  spotted(){ const d=this.dog; d.st="chase"; d.bark=.6; d.last=this.cat.x; d.next=2.5; d.sprint=0; AudioEngine.sfx.bark(); Juice.shake(0.5); Juice.spawnSweat(this.cat.x-this.cam,GY4-14); Juice.spawnFloat(this.cat.x-this.cam,GY4-24,"들켰다! !","#ff7a59",1.15); toast("멍! 들켰다! 도망쳐!"); },
+  sees(){ const c=this.cat, d=this.dog; if(c.hidden||d.st==="pant") return false; const dx=c.x-d.x, vw=this.viewDist(); return Math.abs(dx)<D4.near||(Math.sign(dx)===d.face&&Math.abs(dx)<vw); },
+  spotted(){ const d=this.dog; d.st="chase"; d.bark=.6; d.last=this.cat.x; d.next=2.6; d.sprint=0; AudioEngine.sfx.bark(); Juice.shake(0.5); Juice.spawnSweat(this.cat.x-this.cam,GY4-14); Juice.spawnFloat(this.cat.x-this.cam,GY4-24,"들켰다! !","#ff7a59",1.15); toast("멍! 들켰다! 도망쳐!"); },
   dogAI(dt){
     const c=this.cat, d=this.dog, ad=Math.abs(c.x-d.x);
+    const cov=this.coverAt(c.x), meta=cov?COVER_META[cov.k]:COVER_META.box;
     d.bark=Math.max(0,d.bark-dt); d.moving=false;
     const step=(tx,sp)=>{ const v=tx-d.x; if(Math.abs(v)>1){ d.face=Math.sign(v); d.x+=Math.sign(v)*Math.min(Math.abs(v),sp*dt); d.moving=true; } };
     if(d.st==="rest"){
       d.tm-=dt; d.alert=Math.max(0,d.alert-30*dt);
       if(ad<D4.near&&!c.hidden) return this.caughtBy("바둑이 바로 옆을 지나다 들켰다!");
-      if(d.tm<=0){ d.st="chase"; d.bark=.8; d.next=3.5+Math.random()*2; }
+      if(d.tm<=0){ d.st="chase"; d.bark=.75; d.next=3.4+Math.random()*1.8; }
+      return;
+    }
+    if(d.st==="pant"){
+      // Recovery window after a full sprint: Badugi catches its breath, giving the cat a clear window to advance!
+      d.tm-=dt; d.alert=Math.max(40,d.alert-24*dt);
+      if(ad<12&&!c.hidden) return this.caughtBy("헥헥대는 바둑이와 부딪혔다!");
+      if(d.tm<=0){ d.st="chase"; d.next=D4.gap[this.half?1:0]+Math.random()*D4.gapRand; }
       return;
     }
     if(d.st==="chase"){
       if(!c.hidden){ d.last=c.x; d.lose=0; }
       else {
-        if(ad<18) return this.caughtBy("숨는 모습을 바둑이에게 들켰다!");
-        // the dog only gives up after you have stayed hidden for a moment: ducking behind cover for an instant no longer shakes it off
+        if(ad<meta.nearSpot) return this.caughtBy("숨는 모습을 바둑이에게 들켰다!");
+        // the dog only gives up after you have stayed hidden for a moment (faster in sunflower bushes)
         d.lose=(d.lose||0)+dt;
-        if(d.lose>D4.lose){ d.lose=0; d.st="search"; d.path=[d.last-D4.sweep[0],d.last+D4.sweep[1],d.last].map(x=>clamp(x,0,S4_LEN)); d.pi=0; d.sn=0; d.sprint=0; return; }
+        if(d.lose>D4.lose*meta.loseMul){ d.lose=0; d.st="search"; d.path=[d.last+D4.sweep[1],d.last-D4.sweep[0]].map(x=>clamp(x,0,S4_LEN)); d.pi=0; d.sn=0; d.sprint=0; return; }
       }
       d.next-=dt;
-      if(d.next<=0&&d.sprint===0&&d.bark<=0){ d.bark=.7; d.sprint=-1; }
+      if(d.next<=0&&d.sprint===0&&d.bark<=0){ d.bark=.65; d.sprint=-1; AudioEngine.sfx.bark(); }
       if(d.sprint===-1&&d.bark<=0) d.sprint=D4.sprint[this.half?1:0];
-      if(d.sprint>0){ d.sprint-=dt; if(d.sprint<=0){ d.sprint=0; d.next=D4.gap[this.half?1:0]+Math.random()*D4.gapRand; } }
+      if(d.sprint>0){
+        d.sprint-=dt;
+        if(d.sprint<=0){
+          d.sprint=0; d.st="pant"; d.tm=D4.pant;
+          Juice.spawnFloat(d.x-this.cam,GY4-22,"헥헥…","#8fd0f2",0.9);
+          return;
+        }
+      }
       const dfSp=this.diff==="hard"?1.12:this.diff==="easy"?.90:1;
-      step(d.last,(d.sprint>0?D4.sprintSp[this.half?1:0]:(d.bark>0?24:D4.chaseSp))*dfSp);
+      step(d.last,(d.sprint>0?D4.sprintSp[this.half?1:0]:(d.bark>0?22:D4.chaseSp))*dfSp);
       d.alert=Math.min(100,d.alert+60*dt);
       if(ad<9) return this.caughtBy("바둑이에게 붙잡혔다!");
       return;
@@ -6276,66 +6369,183 @@ const ST4={
     if(d.st==="search"){
       const tx=d.path[d.pi];
       if(Math.abs(tx-d.x)>1) step(tx,D4.searchSp);
-      else { d.sn+=dt; d.face=Math.floor(d.sn/.55)%2?-1:1; if(d.sn>1.1){ d.pi++; d.sn=0; if(d.pi>=d.path.length){ d.st="look"; d.tm=D4.look; } } }
+      else { d.sn+=dt; d.face=Math.floor(d.sn/.45)%2?-1:1; if(d.sn>.85){ d.pi++; d.sn=0; if(d.pi>=d.path.length){ d.st="look"; d.tm=D4.look; } } }
       if(c.hidden) d.alert=clamp(100-ad*2.2,20,92);
       else if(this.sees()||(c.moving&&ad<D4.hear)){ if(ad<12) return this.caughtBy("들켰다! 바둑이에게 붙잡혔다!"); this.spotted(); }
       return;
     }
     if(d.st==="look"){
-      d.tm-=dt; d.face=Math.floor(d.tm/.8)%2?-1:1; d.alert=Math.max(35,d.alert-10*dt);
+      d.tm-=dt; d.face=Math.floor(d.tm/.75)%2?-1:1; d.alert=Math.max(35,d.alert-14*dt);
       if(this.sees()){ this.spotted(); return; }
       if(d.tm<=0){ d.st="leave"; d.tm=D4.leave; }
       return;
     }
     if(d.st==="leave"){
-      d.tm-=dt; d.face=-1; d.x-=28*dt; d.moving=true; d.alert=Math.max(0,d.alert-30*dt);
+      d.tm-=dt; d.face=-1; d.x-=30*dt; d.moving=true; d.alert=Math.max(0,d.alert-30*dt);
       if(ad<20&&!c.hidden){ this.spotted(); return; }
       if(d.tm<=0){ d.st="rest"; d.tm=D4.rest; }
     }
   },
   caughtBy(msg){ this.caught++; S.caught++; this.freeze=1.1; this.flash=.45; AudioEngine.sfx.hit(); Juice.shake(0.8); Juice.triggerSquash(1.4,0.6); Juice.spawnSweat(this.cat.x-this.cam,GY4-12); burst(this.cat.x,GY4-8,"#fff6a0",16); toast(msg+" 체크포인트부터 다시!"); },
-  respawn(){ const c=this.cat, d=this.dog; c.x=this.cp; c.dir=1; c.hidden=false; Object.assign(d,{x:this.cp-D4.respawn,st:"rest",tm:1.4,sprint:0,bark:0,alert:0,face:1,next:4}); this.cam=clamp(c.x-70,OX,Math.max(OX,S4_LEN-W-OX)); },
+  respawn(){ const c=this.cat, d=this.dog; c.x=this.cp; c.dir=1; c.hidden=false; c.hideT=0; this.tired=0; Object.assign(d,{x:this.cp-D4.respawn,st:"rest",tm:1.4,sprint:0,bark:0,alert:0,face:1,next:4}); this.cam=clamp(c.x-72,OX,Math.max(OX,S4_LEN-W-OX)); },
   hud(){
-    const c=this.cat, d=this.dog, close=1-Math.min(1,Math.abs(c.x-d.x)/160);
-    const tip=c.hidden?"숨는 중… 손 떼지 마!":d.st==="chase"&&close>.5?"바둑이가 가까워! 숨어!":d.st==="look"?"고개 돌릴 때 전진!":d.st==="leave"||d.st==="rest"?"지금이야! 전진!":"둥지까지 도망치자!";
+    const c=this.cat, d=this.dog, close=1-Math.min(1,Math.abs(c.x-d.x)/160), maxH=this.maxHold();
+    const cov=this.coverAt(c.x);
+    const tip=c.hidden?`숨는 중 (${COVER_META[cov?cov.k:"box"].label})… 손 떼지 마!`:d.st==="pant"?"바둑이가 헥헥거려! 지금 달려!":d.st==="chase"&&close>.5?"바둑이가 가까워! 숨어!":d.st==="look"?"고개 돌릴 때 전진!":d.st==="leave"||d.st==="rest"?"지금이야! 전진!":cov?"Space/↓로 여기 숨을 수 있어!":"둥지까지 도망치자!";
     setHTML("chapter","<b>STAGE 05</b> · 바둑이와 숨바꼭질");
     setHTML("stat",`붙잡힘 <b>${this.caught}</b>`+(this.rb?` · <b>★ ${this.rb.name}</b>`:""));
     setHTML("quest", tip);
-    setHTML("meters", bar("바둑이",close,close>.66?"#e3524f":close>.33?"#ffcf3d":"#8fd88a")+bar("숨 참기",this.tired>0?0:1-c.hideT/D4.hideMax,this.tired>0?"#e3524f":c.hideT/D4.hideMax>.7?"#ffcf3d":"#8fd88a")+bar("둥지",c.x/S4_LEN,"#2bb3a8"));
+    const breathRatio=this.tired>0?0:Math.max(0,1-c.hideT/maxH);
+    setHTML("meters", bar("바둑이",close,close>.66?"#e3524f":close>.33?"#ffcf3d":"#8fd88a")+bar("숨 참기",breathRatio,this.tired>0?"#e3524f":breathRatio<.28?"#ffcf3d":"#8fd88a")+bar("둥지",c.x/S4_LEN,"#2bb3a8"));
   },
   draw(){
     const g=ctx, cam=Math.round(this.cam), c=this.cat, d=this.dog;
-    skyB(SKY.morn); cloud(50-cam*.05,70); cloud(150-cam*.05,96);
-    loop(LY.far,cam*.2,104); loop(LY.field,cam*.45,150);
-    R(g,-OX,208,VW,GY4-208,"#8cc95a"); for(let x=-(Math.round(cam*.8)%18)-18*Math.ceil(OX/18);x<W+OX;x+=18) sunflower(g,x+4,220);
-    R(g,-OX,GY4,VW,H-GY4,"#d8b07a"); R(g,-OX,GY4,VW,2,"#c49a62");
-    for(let x=-(cam%24)-24*Math.ceil(OX/24);x<W+OX;x+=24){ R(g,x,GY4+16,3,1,"#c49a62"); R(g,x+12,GY4+34,2,1,"#c49a62"); }
-    const gx=S4_LEN-cam;
-    if(gx<W+OX+40){ ell(g,gx+8,GY4-3,14,4,"#a8743f"); ell(g,gx+8,GY4-4,11,3,"#c9945a"); [0,7,14].forEach((o,k)=>g.drawImage(SPR.duck,gx+o-4,GY4-14+(Math.sin(t*6+k)>0?-1:0)));
-      R(g,gx-24,GY4-62,3,62,"#8a5a30"); R(g,gx-40,GY4-66,36,12,"#2bb3a8"); R(g,gx-36,GY4-61,20,3,"#ffffff"); R(g,gx-13,GY4-63,2,7,"#ffffff"); R(g,gx-11,GY4-61,2,3,"#ffffff"); }
-    for(const k of COVERS){ const sx=k.x-cam; if(sx>-OX-40&&sx<W+OX+40) drawCover(k,sx); }
-    if(!(this.freeze>0&&Math.sin(t*30)>0)){
-      if(c.hidden){ ctx.globalAlpha=.5; sideSpr(c.x-cam,GY4+3,c.dir,false,SPR.catSide,SPR.catSideB); ctx.globalAlpha=1; }
-      else sideSpr(c.x-cam,GY4,c.dir,c.moving,SPR.catSide,SPR.catSideB);
+    // 1. Morning sky (skyB already draws sculpted drifting clouds) + warm sun glow
+    skyB(SKY.morn);
+    if(typeof g.createRadialGradient==="function"){
+      const sx=W-34, sy=38, sr=g.createRadialGradient(sx,sy,4,sx,sy,46);
+      sr.addColorStop(0,"rgba(255,250,210,0.55)"); sr.addColorStop(0.45,"rgba(255,244,190,0.18)"); sr.addColorStop(1,"rgba(255,244,190,0)");
+      g.fillStyle=sr; g.fillRect(sx-46,sy-46,92,92);
     }
-    const dx=d.x-cam;
-    if(d.st!=="rest" && dx>-OX-120 && dx<W+OX+120){
-      g.save();
-      const coneCol = d.st==="chase" ? "rgba(255,90,90,0.18)" : "rgba(255,220,100,0.14)";
-      g.fillStyle = coneCol;
-      g.beginPath();
-      g.moveTo(dx, GY4-8);
-      g.lineTo(dx + d.face*115, GY4-34);
-      g.lineTo(dx + d.face*115, GY4+4);
-      g.closePath();
-      g.fill();
+    circ(g,W-34,38,9,"#fff7cc"); circ(g,W-34,38,6,"#ffffff");
+    // 2. Seamless multi-layer parallax: far mountains -> mist fill -> rolling green hills -> sunflower field
+    loop(LY.far,cam*.14,116);
+    R(g,-OX,172,VW,34,"#7faec9"); // eliminates any sky-gap seam beneath LY.far
+    loop(LY.hills,cam*.28,142);
+    R(g,-OX,198,VW,24,"#73bd6a"); // seamless ground fill beneath LY.hills
+    loop(LY.field,cam*.45,162);
+    // 3. Mid-foreground meadow strip (y=218..GY4-6) + rustic wooden fence + organic sunflower clusters
+    R(g,-OX,218,VW,GY4-224,"#82c252"); R(g,-OX,218,VW,3,"#98d664"); R(g,-OX,GY4-14,VW,10,"#73b346");
+    // Wooden countryside fence along the back edge of the dirt path
+    const fOff=cam*.82;
+    R(g,-OX,GY4-17,VW,2,"#99663a"); R(g,-OX,GY4-17,VW,1,"#b57e4d");
+    R(g,-OX,GY4-11,VW,2,"#875730");
+    for(let x=-(Math.round(fOff)%26)-26*Math.ceil(OX/26);x<W+OX;x+=26){
+      R(g,x,GY4-20,3,15,"#7a502c"); R(g,x,GY4-20,1,15,"#a87446");
+    }
+    // Organic scattered sunflower clusters behind the fence (deterministic hash, slight breeze sway)
+    const si0=Math.floor((fOff-OX)/15)-1, si1=Math.ceil((fOff+W+OX)/15)+1;
+    for(let i=si0;i<=si1;i++){
+      const h=Math.abs((i*73856093)^(i*19349663));
+      if((h%5)<2) continue; // natural clusters & gaps instead of a rigid row
+      const sx=Math.round(i*15-fOff)+(h%9)-4;
+      const sy=221+(h%12);
+      const sway=Math.round(Math.sin(t*2.1+i*.7)*0.7);
+      sunflower(g,sx+sway,sy);
+    }
+    // 4. Country dirt lane (GY4-6 .. GY4+15) + lush foreground meadow with wildflowers & grass tufts (GY4+15 .. H)
+    R(g,-OX,GY4-6,VW,21,"#d8b07a");
+    R(g,-OX,GY4-6,VW,2,"#8cc456"); // grassy upper verge
+    R(g,-OX,GY4-4,VW,2,"#e8c694"); // sunlit top edge
+    R(g,-OX,GY4+13,VW,2,"#b88d55"); // shaded lower verge
+    // Dirt lane pebbles & tracks
+    const pi0=Math.floor((cam-OX)/20)-1, pi1=Math.ceil((cam+W+OX)/20)+1;
+    for(let bi=pi0;bi<=pi1;bi++){
+      const h=Math.abs((bi*2654435761)^(bi*1597334677));
+      const px=Math.round(bi*20-cam)+(h%14);
+      R(g,px,GY4+1+(h%9),2+(h%3),1,(h%2)?"#c49a62":"#b0854d");
+    }
+    // Foreground meadow below the dirt lane (replaces empty tan void)
+    R(g,-OX,GY4+15,VW,H-(GY4+15),"#8bbf54");
+    R(g,-OX,GY4+15,VW,4,"#9cd463");
+    R(g,-OX,GY4+38,VW,H-(GY4+38),"#7eb048");
+    R(g,-OX,GY4+58,VW,H-(GY4+58),"#6fa03c");
+    const fi0=Math.floor((cam*1.08-OX)/18)-1, fi1=Math.ceil((cam*1.08+W+OX)/18)+1;
+    for(let bi=fi0;bi<=fi1;bi++){
+      const h=Math.abs((bi*83492791)^(bi*2971215073));
+      const fx=Math.round(bi*18-cam*1.08)+(h%11), fy=GY4+20+((h>>>4)%46);
+      if((h%5)===0){ R(g,fx,fy,3,3,"#ff9fc0"); R(g,fx+1,fy+1,1,1,"#fff3a0"); }
+      else if((h%6)===0){ R(g,fx,fy,3,3,"#ffffff"); R(g,fx+1,fy+1,1,1,"#ffcf3d"); }
+      else if((h%3)===0){ R(g,fx,fy,2,3,"#5e9432"); R(g,fx+2,fy-1,1,3,"#a8de6f"); }
+    }
+    // 5. Dry leaf / twig hazard patches on the dirt path
+    for(const tx of TWIGS){
+      const sx=Math.round(tx-cam); if(sx<-OX-20||sx>W+OX+20) continue;
+      ell(g,sx,GY4+3,9,3,"rgba(105,68,28,0.45)");
+      R(g,sx-7,GY4+1,6,1,"#7a4a20"); R(g,sx-2,GY4+2,7,1,"#9c622e"); R(g,sx-5,GY4+4,5,1,"#6e401a");
+      R(g,sx-4,GY4+2,2,2,"#d98938"); R(g,sx+3,GY4+1,2,2,"#c9762c"); R(g,sx+1,GY4+4,2,1,"#e8a848");
+    }
+    // Sound wave ripples from rustled twigs
+    for(const rp of this.ripples){
+      const rx=Math.round(rp.x-cam);
+      g.save(); g.globalAlpha=Math.max(0,rp.a); g.strokeStyle="#ffcf3d"; g.lineWidth=1;
+      g.beginPath(); g.ellipse(rx,rp.y,rp.r,rp.r*0.35,0,0,Math.PI*2); g.stroke();
       g.restore();
     }
-    if(dx>-OX-20&&dx<W+OX+20){
-      drawDogActor(ctx,dx,GY4,{dir:d.face,moving:d.moving||d.st==="chase",sprint:d.sprint>0,bark:d.bark>0,rest:d.st==="rest"});
-      if(d.bark>0||d.sprint>0) bubble(dx,GY4-21,"!"); else if(d.st==="search") bubble(dx,GY4-21,"…"); else if(d.st==="look") bubbleAt(Math.round(dx),GY4-21,"?");
-      else if(d.st==="rest") for(let k=0;k<2;k++){ const ph=(t*.6+k*.5)%1; zz(Math.round(dx+8+ph*6),Math.round(GY4-20-ph*12),1-ph); }
-    } else if(dx<=-OX-20){ const p=Math.sin(t*(d.sprint>0?20:8))>0; if(p){ R(g,-OX+2,GY4-14,2,8,"#e3524f"); R(g,-OX+4,GY4-12,2,4,"#e3524f"); } }
+    // 6. Goal duckling nest & signpost
+    const gx=S4_LEN-cam;
+    if(gx<W+OX+40){
+      ell(g,gx+8,GY4-3,15,5,"#8a5a2c"); ell(g,gx+8,GY4-4,12,3,"#c9945a");
+      [0,7,14].forEach((o,k)=>g.drawImage(SPR.duck,gx+o-4,GY4-14+(Math.sin(t*6+k)>0?-1:0)));
+      R(g,gx-24,GY4-62,3,62,"#7a4e26"); R(g,gx-24,GY4-62,1,62,"#a87446");
+      R(g,gx-40,GY4-66,36,12,"#1e7d75"); R(g,gx-39,GY4-65,34,10,"#2bb3a8"); R(g,gx-39,GY4-65,34,1,"#66e3d8");
+      R(g,gx-36,GY4-61,20,3,"#ffffff"); R(g,gx-13,GY4-63,2,7,"#ffffff"); R(g,gx-11,GY4-61,2,3,"#ffffff");
+    }
+    // 7. Badugi vision cone (synced with actual viewDist(), rendered beneath covers & actors with crisp outline)
+    const dx=d.x-cam;
+    if(d.st!=="rest" && d.st!=="pant" && dx>-OX-160 && dx<W+OX+160){
+      const vd=Math.round(this.viewDist());
+      g.save();
+      const isChase=d.st==="chase";
+      g.fillStyle=isChase?"rgba(235,64,52,0.22)":"rgba(245,196,66,0.20)";
+      g.strokeStyle=isChase?"rgba(227,50,47,0.65)":"rgba(214,158,30,0.65)";
+      g.lineWidth=1;
+      g.beginPath();
+      g.moveTo(dx,GY4-8);
+      g.lineTo(dx+d.face*vd,GY4-30);
+      g.lineTo(dx+d.face*vd,GY4+6);
+      g.closePath();
+      g.fill();
+      g.setLineDash([4,3]); g.stroke();
+      g.restore();
+    }
+    // 8. Proper depth ordering: if cat is HIDDEN, draw cat BEHIND the cover; otherwise draw cover first, then cat in front
+    const curCov=this.coverAt(c.x);
+    const catBlink=this.freeze>0&&Math.sin(t*14)>0; // <= 3Hz friendly hit blink
+    if(c.hidden && !catBlink){
+      g.globalAlpha=.72; sideSpr(c.x-cam,GY4-2,c.dir,false,SPR.catSide,SPR.catSideB); g.globalAlpha=1;
+    }
+    for(const k of COVERS){
+      const sx=k.x-cam;
+      if(sx>-OX-48&&sx<W+OX+48) drawCover(k,sx,k.x<=this.cp,!c.hidden&&curCov===k&&this.tired<=0);
+    }
+    if(!c.hidden && !catBlink){
+      sideSpr(c.x-cam,GY4+2,c.dir,c.moving,SPR.catSide,SPR.catSideB);
+    }
+    // Overhead breath gauge when hiding, recovering, or tired (keeps player's eyes on the action)
+    const maxH=this.maxHold();
+    if(c.hidden || c.hideT>0.15 || this.tired>0){
+      const bx=Math.round(c.x-cam)-11, by=GY4-(c.hidden&&curCov&&curCov.k==="car"?36:26);
+      const ratio=this.tired>0?0:Math.max(0,1-c.hideT/maxH);
+      R(g,bx-1,by-1,24,5,"#1b1830");
+      R(g,bx,by,22,3,"#383154");
+      const col=this.tired>0?"#e3524f":ratio<.28?(Math.sin(t*14)>0?"#ff5a5a":"#ffcf3d"):"#5effb1";
+      R(g,bx,by,Math.round(22*ratio),3,col);
+    }
+    // 9. Badugi actor & state indicators
+    if(dx>-OX-24&&dx<W+OX+24){
+      drawDogActor(ctx,dx,GY4+2,{dir:d.face,moving:d.moving||d.st==="chase",sprint:d.sprint>0,bark:d.bark>0,rest:d.st==="rest"});
+      if(d.bark>0||d.sprint>0) bubble(dx,GY4-20,"!");
+      else if(d.st==="pant"){
+        bubble(dx,GY4-20,"…");
+        if(Math.sin(t*12)>0) R(g,Math.round(dx+d.face*7),GY4-10,2,2,"#8fe3ff"); // panting sweat drop
+      } else if(d.st==="search") bubble(dx,GY4-20,"…");
+      else if(d.st==="look") bubbleAt(Math.round(dx),GY4-20,"?");
+      else if(d.st==="rest") for(let k=0;k<2;k++){ const ph=(t*.6+k*.5)%1; zz(Math.round(dx+8+ph*6),Math.round(GY4-19-ph*12),1-ph); }
+    } else if(dx<=-OX-24){
+      // Clear off-screen Badugi proximity & sprint warning badge on left edge
+      const dist=Math.max(0,Math.round(c.x-d.x));
+      const urgent=d.sprint>0||d.bark>0||dist<140;
+      const blink=!urgent || Math.sin(t*(d.sprint>0?14:8))>-0.3;
+      if(blink){
+        const ex=-OX+4, ey=GY4-16;
+        R(g,ex,ey,14,12,"#1b1830");
+        R(g,ex+1,ey+1,12,10,urgent?"#e3524f":"#e8a838");
+        // Left-pointing arrow + exclamation
+        R(g,ex+3,ey+5,2,2,"#ffffff"); R(g,ex+5,ey+4,1,4,"#ffffff");
+        R(g,ex+8,ey+3,2,4,"#ffffff"); R(g,ex+8,ey+8,2,2,"#ffffff");
+      }
+    }
     if(d.bark>0) sfx("멍!","big","54%");
     drawParts(cam);
     if(this.flash>0){ g.globalAlpha=this.flash; R(g,-OX,0,VW,H,"#ff5a5a"); g.globalAlpha=1; }
