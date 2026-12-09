@@ -4898,7 +4898,7 @@ function drawTravel(){
 }
 function playTravel(k){AudioEngine.playBGM("travel");return new Promise(res=>{clearToast();travel={k,phase:"pre",t:0,pick:-1,res};mode="travel";$("hud").hidden=true;$("talkBtn").hidden=true;$("skipBtn").hidden=false;fade(false);});}
 function enterChoose(){
-  if(!travel||travel.phase!=="pre")return;$("routeLabel").textContent="갈림길";const T=TRAVEL[travel.k];travel.phase="choose";travel.t=0;$("skipBtn").hidden=true;applySfx(null);
+  if(!travel||travel.phase!=="pre")return;$("routeLabel").textContent="갈림길";const T=TRAVEL[travel.k];travel.phase="choose";travel.t=0;$("skipBtn").hidden=true;applySfx(null);syncHudBottom();
   $("routeQ").textContent=T.q;const box=$("routeOpts");box.innerHTML="";
   const ord={easy:0,normal:1,hard:2};
   const sorted=T.opts.map((o,i)=>({o,i})).sort((a,b)=>(ord[a.o.diff]??1)-(ord[b.o.diff]??1));
@@ -7402,6 +7402,7 @@ let G=null, bg=null;
 function finish(win,msg){ if(!G||G.over) return; G.over=true; if(win){ AudioEngine.sfx.fanfare(); Juice.shake(0.35); } else { AudioEngine.sfx.hit(); Juice.shake(0.5); } const r=G.done; G.done=null; if(r) r({win,msg}); }
 function ask(q,opts){
   return new Promise(res=>{
+    syncHudBottom();
     $("routeLabel").textContent="우리 집 찾기"; $("routeQ").textContent=q;
     const box=$("routeOpts"); box.innerHTML="";
     opts.forEach((o,i)=>{
