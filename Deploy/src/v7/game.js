@@ -4874,6 +4874,7 @@ let travel=null, frameSfx=null;
 function sfx(a,b,c){frameSfx=[a,b,c];}
 function applySfx(a){
   const el=$("sfx"), key=a?a[0]:"";
+  const mono=!!(mode==="cut"&&cut&&cut.sc===OPENING&&cut.t<9.5);
   if(el.dataset.k!==key){
     el.dataset.k=key; el.textContent=key; el.className=a?a[1]:""; el.style.top=a?a[2]:"0";
     if(key){
@@ -4884,6 +4885,7 @@ function applySfx(a){
       else if(key.includes("야옹")){ AudioEngine.sfx.meow(true); }
     }
   }
+  el.classList.toggle("mono", mono && !!key);
 }
 function drawTravel(){
   const T=TRAVEL[travel.k];frameSfx=null;
@@ -5151,8 +5153,8 @@ const homeImg=mkLayer(80,96,g=>house(g,5,94,HOME));
 const homeNight=mkLayer(80,96,g=>{house(g,5,94,HOME);g.globalCompositeOperation="source-atop";g.fillStyle="rgba(20,16,58,.45)";g.fillRect(0,0,80,96);});
 // home drawn at 2x: roof (16,82)-(164,134), door (72,180)-(108,234), pot (112,176)-(138,234)
 function drawHome(){ ctx.drawImage(homeImg,10,44,160,192); }
-function hl(x,y,w,h){ // pulsing corner brackets
-  const o=Math.round(Math.sin(t*8)*1.5)+2, c="#ffcf3d", L=7;
+function hl(x,y,w,h,col){ // pulsing corner brackets
+  const o=Math.round(Math.sin(t*8)*1.5)+2, c=col||"#ffcf3d", L=7;
   x-=o; y-=o; w+=o*2; h+=o*2;
   [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(([px,py,sx,sy])=>{ R(ctx,sx>0?px:px-L,sy>0?py:py-2,L,2,c); R(ctx,sx>0?px:px-2,sy>0?py:py-L,2,L,c); });
 }
@@ -5210,9 +5212,9 @@ function drawMovingScene(tt){
   ctx.drawImage(homeImg,0,14,80,82,10,88,160,164);
   const idle=tt<0;
   if(!idle){
-    if(inn(tt,1.2,2.8)){ hl(16,100,148,50); sfx("빨간 지붕","big","11%"); }
-    else if(inn(tt,2.8,4.4)){ hl(72,196,36,54); sfx("파란 현관문","big","11%"); }
-    else if(inn(tt,4.4,6)){ hl(112,192,26,58); sfx("해바라기 화분","big","11%"); }
+    if(inn(tt,1.2,2.75)){ hl(16,100,148,50,"#242424"); sfx("???","big","11%"); }
+    else if(inn(tt,2.8,4.35)){ hl(72,196,36,54,"#242424"); sfx("???","big","11%"); }
+    else if(inn(tt,4.4,5.95)){ hl(112,192,26,58,"#242424"); sfx("???","big","11%"); }
     else if(inn(tt,.2,1.2)) sfx("“……야, 이게 우리 새 집이래!”","whisper","11%");
     else if(inn(tt,6,7.4)) sfx("“바다가 보이는 해솔마을이야!”","whisper","11%");
     else if(inn(tt,7.4,9.1)) sfx("그날 밤, 이삿짐 트럭에서…","whisper","11%");
@@ -5221,6 +5223,8 @@ function drawMovingScene(tt){
   ctx.save(); ctx.translate(44,298); ctx.scale(5,5); suahAt(0,0,false); ctx.restore();
   ctx.save(); ctx.translate(126,298); ctx.scale(3,3); catFront(0,0,"cat"); ctx.restore();
   if(Math.sin(t*2)>.2) heart(88,236+Math.round(Math.sin(t*3)));
+  // First cutscene is a faded monochrome memory so house colors don't leak early
+  ctx.save(); ctx.globalCompositeOperation="saturation"; ctx.fillStyle="#808080"; ctx.fillRect(-OX,0,VW,H); ctx.restore();
   if(!idle&&tt>8.9){ ctx.globalAlpha=seg(tt,8.9,9.5); D(-OX,0,VW,H,"#0d0b1a"); ctx.globalAlpha=1; }
 }
 const OPENING={len:18.5,draw(tt){ if(tt<9.5) drawMovingScene(tt); else drawIntro(tt-9.5); }};
