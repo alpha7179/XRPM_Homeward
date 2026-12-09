@@ -10,7 +10,7 @@
 
 ### [▶ 지금 플레이하기](https://homeward.game.cloudxr.dev)
 
-[Verse8에서 플레이하기](https://verse8.io/D7H5G7u)
+[Verse8에서 플레이하기](https://verse8.io/D7H5G7u) / [한눈에 보기 (사용 설명서)](docs/OVERVIEW.md)
 
 </div>
 
