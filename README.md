@@ -2,7 +2,7 @@
 
 # 집으로 가는 길
 
-[![집으로 가는 길 대표 썸네일 (누르면 게임이 열립니다)](.Images/thumbnail.png)](https://homeward.game.cloudxr.dev)
+[![집으로 가는 길 대표 썸네일 (누르면 게임이 열립니다)](.Images/thumbnail.jpg)](https://homeward.game.cloudxr.dev)
 
 **기억을 잃은 고양이 한 마리가 바다 냄새 하나만 믿고 집을 찾아 나서는 이야기**
 
